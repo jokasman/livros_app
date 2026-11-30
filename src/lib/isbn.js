@@ -53,6 +53,28 @@ export function toIsbn13(value) {
   return null
 }
 
+/**
+ * Como toIsbn13, mas aceita também ISBN-13 (978/979) com o dígito de controlo errado.
+ * Alguns livros trazem o ISBN impresso com erro; mesmo assim vale a pena procurá-lo
+ * e deixá-lo guardar. Devolve null se não tiver forma de ISBN.
+ */
+export function toIsbn13Loose(value) {
+  const strict = toIsbn13(value)
+  if (strict) return strict
+  const c = cleanIsbn(value)
+  return /^97[89]\d{10}$/.test(c) ? c : null
+}
+
+/** Explica porque um texto não é um ISBN (para mostrar ao utilizador), ou null se for. */
+export function isbnProblem(value) {
+  const c = cleanIsbn(value)
+  if (toIsbn13(c)) return null
+  if (/^97[89]\d{10}$/.test(c)) return 'O último dígito deste ISBN não bate certo (pode estar mal impresso no livro).'
+  if (c.length === 13) return `Este código (${c}) é um código de barras de produto, não um ISBN. Procura no livro o número que começa por 978 ou 979, normalmente junto ao código de barras ou na página de direitos.`
+  if (c.length === 10) return 'O último dígito deste ISBN-10 não bate certo. Confirma os dígitos.'
+  return `Um ISBN tem 10 ou 13 dígitos e este tem ${c.length}. Confirma os dígitos.`
+}
+
 /** Indica se o texto parece um ISBN (para decidir o tipo de pesquisa). */
 export function looksLikeIsbn(value) {
   return toIsbn13(value) !== null

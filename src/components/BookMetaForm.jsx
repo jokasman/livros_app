@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { photoToCoverDataUrl } from '../lib/image.js'
-import { isbn13to10, toIsbn13 } from '../lib/isbn.js'
+import { loadPhoto } from '../lib/image.js'
+import CoverCropper from './CoverCropper.jsx'
+import { isbn13to10, toIsbn13Loose } from '../lib/isbn.js'
 import Cover from './Cover.jsx'
 import { CameraIcon } from './Icons.jsx'
 
@@ -10,13 +11,15 @@ export default function BookMetaForm({ value, onChange }) {
   const [coverError, setCoverError] = useState('')
   const set = (field, v) => onChange({ ...value, [field]: v })
 
+  const [photo, setPhoto] = useState(null)
+
   const onPhoto = async (e) => {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
     setCoverError('')
     try {
-      set('cover_url', await photoToCoverDataUrl(file))
+      setPhoto(await loadPhoto(file))
     } catch {
       setCoverError('Não foi possível usar esta imagem.')
     }
@@ -24,6 +27,16 @@ export default function BookMetaForm({ value, onChange }) {
 
   return (
     <div className="meta-form">
+      {photo && (
+        <CoverCropper
+          img={photo}
+          onCancel={() => setPhoto(null)}
+          onDone={(dataUrl) => {
+            set('cover_url', dataUrl)
+            setPhoto(null)
+          }}
+        />
+      )}
       <div className="cover-picker">
         <Cover src={value.cover_url} title={value.title || 'Sem título'} size="lg" />
         <div className="cover-picker-actions">
@@ -111,7 +124,7 @@ export function formToBook(form) {
   let isbn13 = form.isbn13 ?? null
   if (form.isbnText !== undefined) {
     const raw = form.isbnText.trim()
-    isbn13 = raw ? toIsbn13(raw) : null
+    isbn13 = raw ? toIsbn13Loose(raw) : null
     if (raw && !isbn13) throw new Error('O ISBN não é válido. Confirma os dígitos.')
   }
   return {

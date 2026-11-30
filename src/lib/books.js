@@ -62,6 +62,25 @@ export function sanitizeRow(row) {
   return out
 }
 
+// Falhas de rede: "Failed to fetch" (Chrome), "Load failed" (Safari/iPhone), "NetworkError" (Firefox).
+export function isNetworkError(error) {
+  return /failed to fetch|load failed|network/i.test(error?.message ?? '')
+}
+
+/**
+ * Executa um pedido ao Supabase e repete-o se falhar por rede.
+ * No iPhone, ao voltar da câmara a app perde por instantes a ligação e o primeiro
+ * pedido falha com "TypeError: Load failed"; um pedido logo a seguir funciona.
+ */
+export async function withNetworkRetry(request, { retries = 2, delayMs = 800 } = {}) {
+  let result = await request()
+  for (let i = 0; i < retries && isNetworkError(result.error); i++) {
+    await new Promise((r) => setTimeout(r, delayMs))
+    result = await request()
+  }
+  return result
+}
+
 /** Traduz erros da base de dados para mensagens compreensíveis. */
 function friendlyError(error, fallback) {
   if (error?.code === '23505') return new Error(fallback.duplicate)
@@ -70,7 +89,7 @@ function friendlyError(error, fallback) {
     return new Error(`Não foi possível guardar: um dos dados do livro não é válido${field ? ` (${field})` : ''}. Corrige-o em "Editar dados" ou tenta novamente.`)
   }
   if (error?.code === '42501') return new Error('Sem permissão para guardar. Termina a sessão e volta a entrar.')
-  if (/failed to fetch|network/i.test(error?.message ?? '')) return new Error('Sem ligação à internet. Tenta novamente.')
+  if (isNetworkError(error)) return new Error('Sem ligação à internet. Tenta novamente.')
   return new Error(error?.message || 'Não foi possível guardar.')
 }
 
@@ -146,7 +165,7 @@ export async function findByIsbn(isbn13) {
 
 export async function addBook(book, userData) {
   const row = sanitizeRow({ ...pick(book, BOOK_FIELDS), ...pick(userData, USER_FIELDS) })
-  let { data, error } = await supabase.from('books').insert(row).select().single()
+  let { data, error } = await withNetworkRetry(() => supabase.from('books').insert(row).select().single())
   // Bases de dados criadas antes de existir a fonte "bnp" (ver supabase/schema.sql):
   // guarda como "manual" em vez de falhar.
   if (error?.code === '23514' && /source/.test(error.message ?? '') && row.source === 'bnp') {
@@ -159,14 +178,16 @@ export async function addBook(book, userData) {
 
 export async function updateBook(id, changes) {
   const row = sanitizeRow(pick(changes, [...BOOK_FIELDS, ...USER_FIELDS]))
-  const { data, error } = await supabase.from('books').update(row).eq('id', id).select().single()
+  const { data, error } = await withNetworkRetry(() =>
+    supabase.from('books').update(row).eq('id', id).select().single(),
+  )
   if (error) throw friendlyError(error, { duplicate: 'Já tens outro livro com este ISBN.' })
   patchCache((rows) => rows.map((b) => (b.id === id ? data : b)))
   return data
 }
 
 export async function deleteBook(id) {
-  const { error } = await supabase.from('books').delete().eq('id', id)
-  if (error) throw error
+  const { error } = await withNetworkRetry(() => supabase.from('books').delete().eq('id', id))
+  if (error) throw friendlyError(error, {})
   patchCache((rows) => rows.filter((b) => b.id !== id))
 }

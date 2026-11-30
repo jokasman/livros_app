@@ -1,6 +1,6 @@
 // Pesquisa de livros em bases públicas: Google Books (principal) e Open Library (alternativa).
 import { lookupPorbase } from './porbase.js'
-import { cleanIsbn, isbn13to10, isPortugalIsbn, isPortugueseIsbn, toIsbn13 } from './isbn.js'
+import { cleanIsbn, isbn13to10, isPortugalIsbn, isPortugueseIsbn, toIsbn13, toIsbn13Loose } from './isbn.js'
 
 const GOOGLE_KEY = import.meta.env?.VITE_GOOGLE_BOOKS_KEY || ''
 const GOOGLE_URL = 'https://www.googleapis.com/books/v1/volumes'
@@ -24,6 +24,15 @@ function httpsUrl(url) {
   return url.replace(/^http:\/\//, 'https://').replace('&edge=curl', '')
 }
 
+/** Remove subtítulos que só descrevem a edição (ex.: "Edition en langue portugaise"). */
+export function cleanSubtitle(s) {
+  if (!s) return null
+  const t = s.trim()
+  if (/(edition|édition|edição|edicion|edición|ausgabe).*(langue|língua|lingua|language|portug)/i.test(t)) return null
+  if (/^(portuguese|portuguese edition|edição portuguesa)$/i.test(t)) return null
+  return t || null
+}
+
 // ---------- Google Books ----------
 
 export function mapGoogleVolume(item) {
@@ -39,7 +48,7 @@ export function mapGoogleVolume(item) {
     isbn13,
     isbn10: raw10 ? cleanIsbn(raw10) : isbn13 ? isbn13to10(isbn13) : null,
     title: v.title ?? 'Sem título',
-    subtitle: v.subtitle ?? null,
+    subtitle: cleanSubtitle(v.subtitle),
     authors: v.authors ?? [],
     publisher: v.publisher ?? null,
     published_date: v.publishedDate ?? null,
@@ -246,7 +255,7 @@ function sourceStatus(result, found) {
  * fonte respondeu, para mostrar ao utilizador quando o livro não aparece.
  */
 export async function lookupIsbnDetailed(value, { signal } = {}) {
-  const isbn13 = toIsbn13(value)
+  const isbn13 = toIsbn13Loose(value)
   if (!isbn13) throw new Error('ISBN inválido.')
   const [g, b, o] = await Promise.allSettled([
     searchGoogle('isbn', isbn13, signal),

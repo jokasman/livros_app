@@ -3,11 +3,11 @@ import { Link, useParams } from 'react-router-dom'
 import { PageHeader } from '../components/Layout.jsx'
 import AddBook from '../components/AddBook.jsx'
 import { lookupIsbnDetailed, SOURCE_NAMES } from '../lib/bookApi.js'
-import { formatIsbn, toIsbn13 } from '../lib/isbn.js'
+import { formatIsbn, toIsbn13Loose } from '../lib/isbn.js'
 
 export default function IsbnLookup() {
   const { isbn: raw } = useParams()
-  const isbn = toIsbn13(raw)
+  const isbn = toIsbn13Loose(raw)
   const [state, setState] = useState({ loading: true, book: null, error: '', sources: null })
 
   useEffect(() => {

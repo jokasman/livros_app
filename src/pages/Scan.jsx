@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { PageHeader } from '../components/Layout.jsx'
 import Scanner from '../components/Scanner.jsx'
 import { CameraIcon } from '../components/Icons.jsx'
-import { toIsbn13 } from '../lib/isbn.js'
+import { isbnProblem, toIsbn13Loose } from '../lib/isbn.js'
 import { readIsbnFromFile } from '../lib/barcode.js'
 
 export default function Scan() {
@@ -26,7 +26,7 @@ export default function Scan() {
       if (found.isbn) return go(found.isbn)
       setMessage(
         found.text
-          ? `O código lido (${found.text}) não é um ISBN.`
+          ? isbnProblem(found.text)
           : 'Não foi possível ler o código nesta foto. Tenta mais perto, com boa luz e o código direito.',
       )
     } catch {
@@ -38,9 +38,9 @@ export default function Scan() {
 
   const onManual = (e) => {
     e.preventDefault()
-    const isbn = toIsbn13(manual)
+    const isbn = toIsbn13Loose(manual)
     if (isbn) go(isbn)
-    else setMessage('ISBN inválido. Confirma os 10 ou 13 dígitos.')
+    else setMessage(isbnProblem(manual))
   }
 
   return (
@@ -66,7 +66,14 @@ export default function Scan() {
             Procurar
           </button>
         </form>
-        {message && <p className="error">{message}</p>}
+        {message && (
+          <>
+            <p className="error">{message}</p>
+            <Link className="btn btn-secondary" to="/manual">
+              Adicionar o livro manualmente
+            </Link>
+          </>
+        )}
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { lookupIsbn, lookupIsbnDetailed, mapGoogleVolume, mapOpenLibraryDoc, mergeResults, rankPortugueseFirst, searchBooks } from './bookApi.js'
+import { cleanSubtitle, lookupIsbn, lookupIsbnDetailed, mapGoogleVolume, mapOpenLibraryDoc, mergeResults, rankPortugueseFirst, searchBooks } from './bookApi.js'
 
 const googleItem = {
   id: 'abc123',
@@ -159,5 +159,14 @@ describe('pesquisa', () => {
       ['openlibrary.org/api/books', {}],
     ])
     expect(await lookupIsbn('9780306406157')).toBeNull()
+  })
+})
+
+describe('limpeza do subtítulo', () => {
+  it('remove subtítulos que só indicam a língua da edição', () => {
+    expect(cleanSubtitle('Edition en langue portugaise')).toBeNull()
+    expect(cleanSubtitle('Edição em língua portuguesa')).toBeNull()
+    expect(cleanSubtitle('Romance')).toBe('Romance')
+    expect(cleanSubtitle(null)).toBeNull()
   })
 })
