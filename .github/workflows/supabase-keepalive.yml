@@ -33,4 +33,11 @@ jobs:
             -H "apikey: $key")
           echo "Resposta do Supabase: $status"
           cat resposta.txt; echo
-          [ "$status" = "200" ]
+          # 200 = leitura OK. 401/403 com código 42501 = o Postgres recusou o
+          # utilizador anónimo (correto, por causa das permissões), mas o pedido
+          # chegou à base de dados, o que conta como atividade.
+          if [ "$status" = "200" ] || grep -q '"42501"' resposta.txt; then
+            echo "Base de dados contactada com sucesso."
+          else
+            exit 1
+          fi
