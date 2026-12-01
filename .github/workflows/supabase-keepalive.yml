@@ -23,9 +23,14 @@ jobs:
             echo "::error::Faltam os secrets SUPABASE_URL e/ou SUPABASE_ANON_KEY."
             exit 1
           fi
-          status=$(curl -s -o /dev/null -w '%{http_code}' \
-            "$SUPABASE_URL/rest/v1/books?select=id&limit=1" \
-            -H "apikey: $SUPABASE_ANON_KEY" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY")
+          # Remove espaços/quebras de linha coladas por engano e a "/" final do URL.
+          url=$(printf '%s' "$SUPABASE_URL" | tr -d '[:space:]' | sed 's:/*$::')
+          key=$(printf '%s' "$SUPABASE_ANON_KEY" | tr -d '[:space:]')
+          # Só o header apikey: funciona com a chave anon antiga (JWT) e com a
+          # nova chave "publishable" (sb_publishable_...), que não é um JWT.
+          status=$(curl -s -o resposta.txt -w '%{http_code}' \
+            "$url/rest/v1/books?select=id&limit=1" \
+            -H "apikey: $key")
           echo "Resposta do Supabase: $status"
+          cat resposta.txt; echo
           [ "$status" = "200" ]
